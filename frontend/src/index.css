@@ -168,10 +168,61 @@ h1, h2, h3, h4, h5, h6 {
 .workspace-layout {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 60px); /* Minus navbar */
+  min-height: calc(100vh - 60px);
 }
 @media (min-width: 768px) {
   .workspace-layout {
     flex-direction: row;
   }
+  .ticket-sidebar {
+    width: 275px;
+  }
 }
+
+.ticket-sidebar {
+  flex-shrink: 0;
+  align-self: start;
+  max-width: 100%;
+  width: min(100%, 275px);
+}
+.ticket-sidebar h2 { padding: .75rem 1rem; background: var(--brand-bolt); }
+.ticket-navigation { max-height: 45vh; overflow: auto; }
+.ticket-navigation > p { padding: .75rem 1rem; }
+.ticket-link {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: .75rem 1rem;
+  border-bottom: 1px solid #cec8bc;
+  font-weight: 600;
+}
+.ticket-link[aria-current] { background: #e5dfed; }
+.ticket-request, .submit-form { display: grid; gap: .75rem; padding: 1rem; }
+.submit-form { padding: 0; }
+.submit-form textarea { min-height: 9rem; }
+.ticket-request select { padding: .45rem; font: inherit; }
+.starter-resources { margin-top: 1.5rem; }
+.starter-resources ul { padding-left: 1.25rem; }
+.starter-resources a, .report-page a { color: #44376b; text-decoration: underline; }
+.report-page { display: grid; gap: 1.25rem; max-width: 960px; padding-block: 2rem; }
+.report-page h1 { margin-top: .45rem; }
+.report-page p { line-height: 1.55; }
+.report-panel { padding: clamp(1rem, 3vw, 1.5rem); }
+.report-panel h2 { font-size: 1.25rem; margin-bottom: .5rem; }
+.report-score { font: 600 .95rem 'IBM Plex Mono', monospace; }
+.review-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 1.25rem;
+}
+.review-findings { list-style: none; }
+.review-findings li { border-top: 1px solid #cec8bc; padding-block: .65rem; }
+.review-findings li:first-child { margin-top: .55rem; }
+.review-criterion, .report-actions { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
+.review-criterion { justify-content: space-between; }
+.criterion-pass { color: #315e3e; }
+.criterion-fail { color: #842f2d; }
+.criterion-local { color: #6e4a16; }
+.criterion-pass, .criterion-fail, .criterion-local { font-weight: 700; }
+.report-actions [aria-current="page"] { font-weight: 700; }
+.btn-secondary { border: 1px solid var(--ink-solid); padding: .35rem .75rem; }

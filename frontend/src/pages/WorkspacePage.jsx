@@ -1,20 +1,39 @@
 import { useState, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import api from '../api/client'
 import TicketList from '../components/TicketList'
 import ClarifyTab from '../components/ClarifyTab'
 import SubmitTab from '../components/SubmitTab'
 
 export default function WorkspacePage() {
-  const [activeTicket, setActiveTicket] = useState(null)
+  const [params, setParams] = useSearchParams()
+  const activeTicketId = params.get('ticket')
+  const [result, setResult] = useState(null)
   const [activeTab, setActiveTab] = useState('description') // description, clarify, submit
+  const activeResult = result?.id === activeTicketId ? result : null
+  const activeTicket = activeResult?.ticket
+
+  useEffect(() => {
+    if (!activeTicketId) return
+    const controller = new AbortController()
+    api.get(`/tickets/${activeTicketId}`, { signal: controller.signal })
+      .then(({ data }) => setResult({ id: activeTicketId, ticket: data }))
+      .catch(() => {
+        if (!controller.signal.aborted) setResult({ id: activeTicketId, error: true })
+      })
+    return () => controller.abort()
+  }, [activeTicketId])
+
+  const selectTicket = id => {
+    setActiveTab('description')
+    setParams({ ticket: id })
+  }
 
   return (
     <div className="workspace-layout container" style={{ padding: '2rem 1rem', gap: '2rem' }}>
       
       {/* Left rail: Opaque list */}
-      <div className="opaque-panel" style={{ width: '300px', flexShrink: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-        <TicketList activeTicketId={activeTicket?.id} onSelectTicket={setActiveTicket} />
-      </div>
+      <TicketList activeTicketId={activeTicketId} onSelectTicket={selectTicket} />
 
       {/* Right pane: Brutalist panel */}
       <div className="glass-panel" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
@@ -44,16 +63,29 @@ export default function WorkspacePage() {
             <div style={{ flex: 1, overflowY: 'auto', padding: '1.5rem' }}>
               {activeTab === 'description' && (
                 <div style={{ lineHeight: 1.6 }}>
-                  {activeTicket.description}
+                  <p>{activeTicket.description}</p>
+                  {activeTicket.title === 'Add filtering to the Products API' && (
+                    <div className="starter-resources">
+                      <h3>Starter project</h3>
+                      <p>Download these files into one directory. Use the local tests to verify behavior and submit your updated Python file and OpenAPI JSON.</p>
+                      <ul>
+                        <li><a href="/starters/products-api/app.py" download>Starter API</a></li>
+                        <li><a href="/starters/products-api/acceptance_checks.py" download>Acceptance tests</a></li>
+                        <li><a href="/starters/products-api/README.md" download>Setup instructions</a></li>
+                      </ul>
+                    </div>
+                  )}
                 </div>
               )}
-              {activeTab === 'clarify' && <ClarifyTab ticketId={activeTicket.id} />}
-              {activeTab === 'submit' && <SubmitTab ticketId={activeTicket.id} />}
+              {activeTab === 'clarify' && <ClarifyTab key={activeTicket.id} ticketId={activeTicket.id} />}
+              {activeTab === 'submit' && <SubmitTab key={activeTicket.id} ticketId={activeTicket.id} />}
             </div>
           </>
         ) : (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--paper-muted)' }}>
-            Select or request a ticket to begin.
+          <div style={{ padding: '1.5rem' }}>
+            {activeResult?.error ? <p role="alert">Could not open this ticket.</p>
+              : activeTicketId ? <p role="status">Loading ticket…</p>
+              : <p>Select or request a ticket to begin.</p>}
           </div>
         )}
       </div>

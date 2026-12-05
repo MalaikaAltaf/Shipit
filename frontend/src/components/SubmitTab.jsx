@@ -1,24 +1,32 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../api/client'
 
-export default function SubmitTab({ ticketId }) {
-  const [codeText, setCodeText] = useState('')
-  const [openapiSpec, setOpenapiSpec] = useState('')
+export default function SubmitTab({ ticketId, initialCode = '', initialSpec = '' }) {
+  const fieldId = useId()
+  const [codeText, setCodeText] = useState(initialCode)
+  const [openapiSpec, setOpenapiSpec] = useState(initialSpec)
   const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
   const navigate = useNavigate()
 
-  const handleSubmit = async () => {
+  const handleSubmit = async event => {
+    event.preventDefault()
+    setError('')
     if (!codeText.trim() || !openapiSpec.trim()) {
-      alert("Please provide both code and OpenAPI spec")
+      setError('Provide Python code and an OpenAPI specification.')
       return
     }
     
     let parsedSpec
     try {
       parsedSpec = JSON.parse(openapiSpec)
-    } catch (e) {
-      alert("OpenAPI spec must be valid JSON")
+    } catch {
+      setError('Enter valid OpenAPI JSON.')
+      return
+    }
+    if (!parsedSpec || typeof parsedSpec !== 'object' || Array.isArray(parsedSpec)) {
+      setError('The OpenAPI specification must be a JSON object.')
       return
     }
 
@@ -30,20 +38,22 @@ export default function SubmitTab({ ticketId }) {
       })
       // Navigate to review report
       navigate(`/review/${res.data.id}`)
-    } catch (err) {
-      console.error(err)
-      alert("Submission failed")
+    } catch {
+      setError('Could not submit this attempt. Your work is still here.')
       setSubmitting(false)
     }
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', height: '100%' }}>
+    <form className="submit-form" onSubmit={handleSubmit}>
       
       <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-        <label className="mono" style={{ fontSize: '0.85rem', color: 'var(--ink-solid)', fontWeight: 600, marginBottom: '0.5rem' }}>Code (Python)</label>
+        <label htmlFor={`${fieldId}-code`} className="mono">Code (Python)</label>
         <textarea 
           className="mono opaque-panel"
+          id={`${fieldId}-code`}
+          maxLength={100000}
+          spellCheck={false}
           value={codeText}
           onChange={e => setCodeText(e.target.value)}
           placeholder="Paste your python code here..."
@@ -52,9 +62,11 @@ export default function SubmitTab({ ticketId }) {
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', height: '200px' }}>
-        <label className="mono" style={{ fontSize: '0.85rem', color: 'var(--ink-solid)', fontWeight: 600, marginBottom: '0.5rem' }}>OpenAPI Spec (JSON)</label>
+        <label htmlFor={`${fieldId}-spec`} className="mono">OpenAPI spec (JSON)</label>
         <textarea 
           className="mono opaque-panel"
+          id={`${fieldId}-spec`}
+          spellCheck={false}
           value={openapiSpec}
           onChange={e => setOpenapiSpec(e.target.value)}
           placeholder="{ ... }"
@@ -62,16 +74,17 @@ export default function SubmitTab({ ticketId }) {
         />
       </div>
 
+      {error && <p role="alert">{error}</p>}
       <div>
         <button 
           className="btn-primary" 
-          onClick={handleSubmit} 
+          type="submit"
           disabled={submitting}
           style={{ width: '100%', padding: '1rem', fontSize: '1.1rem' }}
         >
           {submitting ? 'Submitting...' : 'Submit →'}
         </button>
       </div>
-    </div>
+    </form>
   )
 }

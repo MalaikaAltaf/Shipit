@@ -1,5 +1,4 @@
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
-import { useEffect } from 'react'
 import Navbar from './components/Navbar'
 import LandingPage from './pages/LandingPage'
 import AuthPage from './pages/AuthPage'

@@ -5,9 +5,10 @@ ShipIt is a full-cycle junior engineer simulator. It turns a realistic engineeri
 ## Features
 
 - Authentication with JWT-based sessions
-- Ticket workspace for reviewing assigned engineering tasks
+- Scenario selection, ticket workspace, and downloadable Products API starter with acceptance tests
 - Clarification workflow for resolving ambiguity before implementation
-- Submission and review flow with saved history
+- Versioned ticket rubrics, API design checks, and static analysis
+- Attempt history, criterion comparisons, and resubmission from the review report
 - FastAPI backend with PostgreSQL persistence
 - React and Vite frontend with a development proxy to the API
 - Render-ready backend configuration
@@ -49,7 +50,7 @@ ShipIt is a full-cycle junior engineer simulator. It turns a realistic engineeri
 ## Prerequisites
 
 - Python 3.11+
-- Node.js 18+
+- Node.js 22.12+ (or Node 20.19+ on the 20.x line)
 - A PostgreSQL database
 
 ## Local Setup
@@ -65,6 +66,7 @@ QSTASH_URL=
 QSTASH_TOKEN=
 QSTASH_CURRENT_SIGNING_KEY=
 QSTASH_NEXT_SIGNING_KEY=
+APP_BASE_URL=
 ```
 
 Install Python dependencies and run migrations:
@@ -83,6 +85,7 @@ uvicorn main:app --reload --port 8000
 ```
 
 The API is available at `http://localhost:8000`. Health check: `http://localhost:8000/health`.
+Leave `QSTASH_TOKEN` empty to run static analysis locally during submission. For queued code reviews, configure the token, both signing keys, and a public `APP_BASE_URL`.
 
 ### 2. Configure the frontend
 
@@ -100,6 +103,7 @@ The frontend runs at `http://localhost:5173` and proxies `/v1` requests to the l
 # Backend
 alembic upgrade head
 uvicorn main:app --reload --port 8000
+python -m unittest discover -s tests -v
 
 # Frontend
 cd frontend
@@ -110,7 +114,7 @@ npm run lint
 
 ## Deployment
 
-The root `render.yaml` defines the backend web service for Render. Configure the database URL, JWT secret, and QStash values as encrypted environment variables in the Render dashboard. Build and deploy the frontend separately using the generated `frontend/dist` output or a static hosting provider.
+The root `render.yaml` defines the backend web service for Render. Configure the database URL, JWT secret, and QStash values in the Render dashboard, and apply migrations with `alembic upgrade head`. For separate frontend hosting, add its origin to `FRONTEND_ORIGINS` and set `VITE_API_BASE_URL` to the public API URL ending in `/v1` before building the frontend. Configure the frontend host to serve `index.html` for app routes such as `/history` and `/review/:id`.
 
 ## Security
 

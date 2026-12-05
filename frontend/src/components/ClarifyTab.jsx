@@ -5,20 +5,24 @@ export default function ClarifyTab({ ticketId }) {
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(true)
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
   const bottomRef = useRef(null)
 
   useEffect(() => {
+    const controller = new AbortController()
     const fetchMessages = async () => {
       try {
-        const res = await api.get(`/tickets/${ticketId}/clarifications`)
+        const res = await api.get(`/tickets/${ticketId}/clarifications`, { signal: controller.signal })
         setMessages(res.data)
-      } catch (err) {
-        console.error(err)
+      } catch {
+        if (!controller.signal.aborted) setError('Could not load the clarification thread.')
       } finally {
-        setLoading(false)
+        if (!controller.signal.aborted) setLoading(false)
       }
     }
     fetchMessages()
+    return () => controller.abort()
   }, [ticketId])
 
   useEffect(() => {
@@ -27,18 +31,20 @@ export default function ClarifyTab({ ticketId }) {
 
   const handleSend = async (e) => {
     e.preventDefault()
-    if (!input.trim()) return
+    const currentInput = input.trim()
+    if (!currentInput || sending) return
 
-    const userMsg = { id: Date.now(), role: 'student', message: input }
-    setMessages(prev => [...prev, userMsg])
-    const currentInput = input
-    setInput('')
+    setSending(true)
+    setError('')
 
     try {
       const res = await api.post(`/tickets/${ticketId}/clarifications`, { message: currentInput })
-      setMessages(prev => [...prev, res.data])
-    } catch (err) {
-      console.error(err)
+      setMessages(prev => [...prev, { id: `question-${res.data.id}`, role: 'student', message: currentInput }, res.data])
+      setInput('')
+    } catch {
+      setError('Could not send your question. Try again.')
+    } finally {
+      setSending(false)
     }
   }
 
@@ -82,15 +88,19 @@ export default function ClarifyTab({ ticketId }) {
         <div ref={bottomRef} />
       </div>
 
+      {error && <p role="alert">{error}</p>}
       <form onSubmit={handleSend} style={{ display: 'flex', gap: '0.5rem', marginTop: 'auto' }}>
         <input 
           type="text" 
+          aria-label="Clarification question"
+          maxLength={2000}
+          disabled={sending}
           value={input}
           onChange={e => setInput(e.target.value)}
           placeholder="Ask a question..."
           style={{ flex: 1, padding: '0.75rem', borderRadius: '0', border: '2px solid var(--ink-solid)', background: '#fff', color: 'var(--ink-solid)' }}
         />
-        <button type="submit" className="btn-primary" disabled={!input.trim()}>Send</button>
+        <button type="submit" className="btn-primary" disabled={sending || !input.trim()}>{sending ? 'Sending…' : 'Send'}</button>
       </form>
     </div>
   )

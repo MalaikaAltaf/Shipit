@@ -1,80 +1,88 @@
-import os
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
 from uuid import UUID
-from qstash import QStash
 
-from database import get_db
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
 import models
 import schemas
-from engine import api_auditor
-from routes.ticket_routes import get_current_user_id
+from auth import get_current_user_id
+from database import get_db
+from engine import api_auditor, review_service, ticket_rubrics
+from routes.ticket_routes import get_owned_ticket
 
-QSTASH_TOKEN = os.getenv("QSTASH_TOKEN", "")
-# The public URL where QStash will POST back to. Update this after Render deployment.
-APP_BASE_URL = os.getenv("APP_BASE_URL", "http://localhost:8000")
 
 router = APIRouter(prefix="/v1/tickets", tags=["submissions"])
 
+
+def summarize_attempt(submission):
+    scores = {review.review_type: review.score for review in submission.reviews}
+    return schemas.AttemptSummary(
+        id=submission.id, status=review_service.visible_status(submission),
+        created_at=submission.created_at,
+        requirements_score=scores.get("ticket_requirements"), api_score=scores.get("api_audit"),
+        code_score=scores.get("code_review"),
+    )
+
+
+def submission_response(submission):
+    return schemas.SubmissionResponse.model_validate(submission).model_copy(
+        update={"status": review_service.visible_status(submission)}
+    )
+
+
 @router.post("/{ticket_id}/submissions", response_model=schemas.SubmissionResponse, status_code=status.HTTP_201_CREATED)
-def submit_solution(ticket_id: UUID, submission: schemas.SubmissionCreate, user_id: UUID = Depends(get_current_user_id), db: Session = Depends(get_db)):
-    """Submit a solution (code + OpenAPI spec) for a ticket."""
-    ticket = db.query(models.Ticket).filter(models.Ticket.id == ticket_id, models.Ticket.user_id == user_id).first()
-    if not ticket:
-        raise HTTPException(status_code=404, detail="Ticket not found")
-
-    # Save the submission
-    db_submission = models.Submission(
-        ticket_id=ticket_id,
-        code_text=submission.code_text,
-        openapi_spec=submission.openapi_spec,
-        status="evaluating" # It will eventually be processed by the background static analysis
+def submit_solution(
+    ticket_id: UUID, submission: schemas.SubmissionCreate,
+    user_id: UUID = Depends(get_current_user_id), db: Session = Depends(get_db),
+):
+    ticket = get_owned_ticket(ticket_id, user_id, db)
+    audit = api_auditor.audit_openapi_spec(submission.openapi_spec)
+    grade = ticket_rubrics.grade_contract(ticket.title, ticket.hidden_criteria, submission.openapi_spec)
+    attempt = models.Submission(
+        ticket=ticket, code_text=submission.code_text, openapi_spec=submission.openapi_spec,
+        status="queued",
     )
-    db.add(db_submission)
-    db.commit()
-    db.refresh(db_submission)
-    
-    # Run the synchronous API Design Audit immediately
-    audit_results = api_auditor.audit_openapi_spec(submission.openapi_spec)
-    
-    db_review = models.Review(
-        submission_id=db_submission.id,
-        review_type="api_audit",
-        score=audit_results["score"],
-        categorized_result={"feedback": audit_results["details"]}
-    )
-    db.add(db_review)
+    attempt.reviews.append(models.Review(
+        review_type="api_audit", score=audit["score"], categorized_result={"feedback": audit["details"]},
+    ))
+    if grade is not None:
+        score, result = grade
+        attempt.reviews.append(models.Review(
+            review_type="ticket_requirements", score=score, categorized_result=result,
+        ))
+    ticket.status = "submitted"
+    db.add(attempt)
+    db.flush()
+    submission_id = attempt.id
     db.commit()
 
-    # Publish to QStash to trigger the async code review in the background.
-    # QStash will call our /v1/internal/review-worker endpoint.
-    try:
-        qstash = QStash(token=QSTASH_TOKEN)
-        qstash.message.publish_json(
-            url=f"{APP_BASE_URL}/v1/internal/review-worker",
-            body={"submission_id": str(db_submission.id)},
-        )
-        db_submission.status = "pending_review"
-        db.commit()
-    except Exception as e:
-        # Don't fail the request if QStash publish fails — the API audit already ran.
-        # Log it and move on.
-        print(f"WARNING: Failed to publish to QStash: {e}")
-        db_submission.status = "api_audit_only"
-        db.commit()
+    review_service.dispatch_review(db, submission_id)
+    db.refresh(attempt)
+    return submission_response(attempt)
 
-    db.refresh(db_submission)
-    return db_submission
 
-@router.get("/submissions/{submission_id}", response_model=schemas.SubmissionResponse, tags=["submissions"])
-def get_submission(submission_id: UUID, user_id: UUID = Depends(get_current_user_id), db: Session = Depends(get_db)):
-    """Fetch a submission and its reviews."""
-    submission = db.query(models.Submission).join(models.Ticket).filter(
-        models.Submission.id == submission_id,
-        models.Ticket.user_id == user_id
-    ).first()
-    
-    if not submission:
+@router.get("/submissions/{submission_id}", response_model=schemas.SubmissionDetail)
+def get_submission(
+    submission_id: UUID, user_id: UUID = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    submission = db.scalar(
+        select(models.Submission).join(models.Ticket)
+        .where(models.Submission.id == submission_id, models.Ticket.user_id == user_id)
+    )
+    if submission is None:
         raise HTTPException(status_code=404, detail="Submission not found")
-        
-    return submission
+    attempts = db.scalars(
+        select(models.Submission).where(models.Submission.ticket_id == submission.ticket_id)
+        .options(selectinload(models.Submission.reviews))
+        .order_by(models.Submission.created_at, models.Submission.id)
+    ).all()
+    index = attempts.index(submission)
+    previous = submission_response(attempts[index - 1]) if index else None
+    return schemas.SubmissionDetail(
+        **submission_response(submission).model_dump(), ticket_id=submission.ticket_id,
+        ticket_title=submission.ticket.title, code_text=submission.code_text,
+        openapi_spec=submission.openapi_spec, previous_attempt=previous,
+        attempts=[summarize_attempt(attempt) for attempt in attempts],
+    )

@@ -1,68 +1,61 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import api from '../api/client'
-import StatusDot from './StatusDot'
 
 export default function TicketList({ activeTicketId, onSelectTicket }) {
-  const [tickets, setTickets] = useState([])
-  const [loading, setLoading] = useState(true)
-
-  const fetchTickets = async () => {
-    try {
-      const res = await api.get('/users/me/history')
-      setTickets(res.data)
-    } catch (err) {
-      console.error('Failed to fetch history', err)
-    } finally {
-      setLoading(false)
-    }
-  }
+  const [tickets, setTickets] = useState(null)
+  const [loadingFailed, setLoadingFailed] = useState(false)
+  const [error, setError] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [scenario, setScenario] = useState('products-filter')
 
   useEffect(() => {
-    fetchTickets()
+    const controller = new AbortController()
+    api.get('/users/me/history', { signal: controller.signal })
+      .then(({ data }) => setTickets(data))
+      .catch(() => { if (!controller.signal.aborted) setLoadingFailed(true) })
+    return () => controller.abort()
   }, [])
 
-  const handleRequestTicket = async () => {
+  const requestTicket = async event => {
+    event.preventDefault()
+    setCreating(true)
+    setError('')
     try {
-      const res = await api.post('/tickets')
-      setTickets([res.data, ...tickets])
-      onSelectTicket(res.data)
-    } catch (err) {
-      console.error('Failed to request ticket', err)
+      const { data } = await api.post('/tickets', null, { params: { scenario } })
+      setTickets(current => [data, ...(current ?? [])])
+      onSelectTicket(data.id)
+    } catch {
+      setError('Could not request a ticket. Try again.')
+    } finally {
+      setCreating(false)
     }
   }
 
-  if (loading) return <div style={{ padding: '1rem' }}>Loading...</div>
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <div style={{ padding: '1rem', fontWeight: 700, borderBottom: '2px solid var(--ink-solid)', background: 'var(--brand-bolt)', color: 'var(--ink-solid)' }}>TICKETS</div>
-      
-      <div style={{ flex: 1, overflowY: 'auto' }}>
-        {tickets.map(ticket => (
-          <div 
-            key={ticket.id}
-            onClick={() => onSelectTicket(ticket)}
-            style={{
-              padding: '0.75rem 1rem',
-              cursor: 'pointer',
-              background: activeTicketId === ticket.id ? 'rgba(0,0,0,0.05)' : 'transparent',
-              borderLeft: activeTicketId === ticket.id ? '4px solid var(--brand-bolt)' : '4px solid transparent',
-              borderBottom: '1px solid rgba(0,0,0,0.1)'
-            }}
-          >
-            <StatusDot status={ticket.status === 'open' ? 'pending' : ticket.status} />
-            <div style={{ marginLeft: '1.1rem', marginTop: '0.2rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: 600 }}>
-              #{ticket.id.substring(0, 4)} — {ticket.title}
-            </div>
-          </div>
+    <aside className="ticket-sidebar opaque-panel">
+      <h2>Tickets</h2>
+      <div className="ticket-navigation">
+        {!tickets && !loadingFailed && <p role="status">Loading tickets…</p>}
+        {loadingFailed && <p role="alert">Could not load saved tickets.</p>}
+        {tickets?.map(ticket => (
+          <button type="button" className="ticket-link" key={ticket.id}
+            aria-current={ticket.id === activeTicketId ? 'true' : undefined}
+            onClick={() => onSelectTicket(ticket.id)}>
+            {ticket.title}
+          </button>
         ))}
       </div>
-
-      <div style={{ padding: '1rem', borderTop: '2px solid var(--ink-solid)' }}>
-        <button className="btn-primary" style={{ width: '100%' }} onClick={handleRequestTicket}>
-          + Request ticket
+      <form className="ticket-request" onSubmit={requestTicket}>
+        <label htmlFor="scenario">Scenario</label>
+        <select id="scenario" value={scenario} onChange={event => setScenario(event.target.value)}>
+          <option value="products-filter">Products API filtering</option>
+          <option value="registration-timeout">Registration timeout</option>
+        </select>
+        <button className="btn-primary" disabled={creating || (!tickets && !loadingFailed)}>
+          {creating ? 'Requesting…' : 'Request ticket'}
         </button>
-      </div>
-    </div>
+        {error && <p role="alert">{error}</p>}
+      </form>
+    </aside>
   )
 }

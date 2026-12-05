@@ -4,25 +4,30 @@ from uuid import UUID
 from typing import List
 
 from database import get_db
+from auth import get_current_user_id
 import models
 import schemas
 from engine import pm_engine
 
-# A simple dependency to simulate getting the current user.
-# In a real app, this would decode the JWT and fetch the user.
-# For simplicity in this step, we will just expect a hardcoded user ID or fetch the first user.
-def get_current_user_id(db: Session = Depends(get_db)):
-    user = db.query(models.User).first()
-    if not user:
-        raise HTTPException(status_code=401, detail="No users found. Please register first.")
-    return user.id
+def get_owned_ticket(ticket_id: UUID, user_id: UUID, db: Session):
+    ticket = db.query(models.Ticket).filter_by(id=ticket_id, user_id=user_id).first()
+    if ticket is None:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    return ticket
 
 router = APIRouter(prefix="/v1/tickets", tags=["tickets"])
 
 @router.post("", response_model=schemas.TicketResponse, status_code=status.HTTP_201_CREATED)
-def request_new_ticket(user_id: UUID = Depends(get_current_user_id), db: Session = Depends(get_db)):
+def request_new_ticket(
+    scenario: str | None = None,
+    user_id: UUID = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
     """Generate a new ticket for the student."""
-    ticket_data = pm_engine.generate_new_ticket()
+    try:
+        ticket_data = pm_engine.generate_new_ticket(scenario)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     
     db_ticket = models.Ticket(
         user_id=user_id,
@@ -40,17 +45,12 @@ def request_new_ticket(user_id: UUID = Depends(get_current_user_id), db: Session
 @router.get("/{ticket_id}", response_model=schemas.TicketResponse)
 def get_ticket(ticket_id: UUID, user_id: UUID = Depends(get_current_user_id), db: Session = Depends(get_db)):
     """Get details of a specific ticket."""
-    ticket = db.query(models.Ticket).filter(models.Ticket.id == ticket_id, models.Ticket.user_id == user_id).first()
-    if not ticket:
-        raise HTTPException(status_code=404, detail="Ticket not found")
-    return ticket
+    return get_owned_ticket(ticket_id, user_id, db)
 
 @router.post("/{ticket_id}/clarifications", response_model=schemas.ClarificationResponse, status_code=status.HTTP_201_CREATED)
 def ask_clarification(ticket_id: UUID, clarification: schemas.ClarificationCreate, user_id: UUID = Depends(get_current_user_id), db: Session = Depends(get_db)):
     """Ask the PM engine a clarifying question about a ticket."""
-    ticket = db.query(models.Ticket).filter(models.Ticket.id == ticket_id, models.Ticket.user_id == user_id).first()
-    if not ticket:
-        raise HTTPException(status_code=404, detail="Ticket not found")
+    ticket = get_owned_ticket(ticket_id, user_id, db)
 
     # Record the student's question
     student_msg = models.Clarification(ticket_id=ticket_id, role="student", message=clarification.message)
@@ -72,9 +72,7 @@ def ask_clarification(ticket_id: UUID, clarification: schemas.ClarificationCreat
 @router.get("/{ticket_id}/clarifications", response_model=List[schemas.ClarificationResponse])
 def get_clarifications(ticket_id: UUID, user_id: UUID = Depends(get_current_user_id), db: Session = Depends(get_db)):
     """Get the full thread of questions and answers for a ticket."""
-    ticket = db.query(models.Ticket).filter(models.Ticket.id == ticket_id, models.Ticket.user_id == user_id).first()
-    if not ticket:
-        raise HTTPException(status_code=404, detail="Ticket not found")
+    get_owned_ticket(ticket_id, user_id, db)
         
     clarifications = db.query(models.Clarification).filter(models.Clarification.ticket_id == ticket_id).order_by(models.Clarification.created_at).all()
     return clarifications

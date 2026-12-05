@@ -27,7 +27,9 @@ export default function AuthPage() {
         setPassword('')
       }
     } catch (err) {
-      setError(err.response?.data?.detail || 'An error occurred')
+      const detail = err.response?.data?.detail
+      const validation = Array.isArray(detail) ? detail.find(issue => issue.loc?.includes('password')) : null
+      setError(typeof detail === 'string' ? detail : validation ? 'Use a password of at least 8 characters and at most 72 UTF-8 bytes.' : 'Could not complete this request.')
     }
   }
 
@@ -56,8 +58,9 @@ export default function AuthPage() {
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--ink-solid)', fontWeight: 700, marginBottom: '0.25rem' }}>Email</label>
+            <label htmlFor="auth-email" style={{ display: 'block', fontSize: '0.85rem', color: 'var(--ink-solid)', fontWeight: 700, marginBottom: '0.25rem' }}>Email</label>
             <input 
+              id="auth-email"
               type="email" 
               required
               value={email}
@@ -66,9 +69,11 @@ export default function AuthPage() {
             />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--ink-solid)', fontWeight: 700, marginBottom: '0.25rem' }}>Password</label>
+            <label htmlFor="auth-password" style={{ display: 'block', fontSize: '0.85rem', color: 'var(--ink-solid)', fontWeight: 700, marginBottom: '0.25rem' }}>Password</label>
             <input 
+              id="auth-password"
               type="password" 
+              minLength={isLogin ? undefined : 8}
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}

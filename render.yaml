@@ -18,3 +18,5 @@ services:
         sync: false          # Set this manually as a secret in the Render dashboard
       - key: APP_BASE_URL
         sync: false          # Set to your Render URL e.g. https://shipit-api.onrender.com
+      - key: FRONTEND_ORIGINS
+        sync: false

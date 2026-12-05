@@ -1,8 +1,16 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: '/v1', // Proxied to localhost:8000 in Vite config during dev
+  baseURL: import.meta.env.VITE_API_BASE_URL || '/v1',
 });
+
+api.interceptors.response.use(undefined, error => {
+  if (error.response?.status === 401 && !error.config?.url?.startsWith('/auth/')) {
+    localStorage.removeItem('token')
+    window.location.assign('/auth')
+  }
+  return Promise.reject(error)
+})
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
