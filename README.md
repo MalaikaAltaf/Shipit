@@ -11,7 +11,7 @@ ShipIt is a cloud-native training platform that simulates the real day-to-day wo
 - **In-Browser Monaco Editor + Cloud Dry-Run:** Starter code is pre-loaded in VS Code's Monaco Editor with a **Run Public Tests** button (zero local setup or manual OpenAPI JSON pasting required).
 - **AI Senior Engineer PR Review & Skill Profile:** Combines static analysis and test results into mentorship-style, line-anchored PR comments (`blocker`, `suggestion`, `nit`) and tracks scores across Behavioral Tests, Requirements Discovery, API Design, and Code Quality.
 
-## Cloud-Only Tech Stack ($0 / No Credit Card Required)
+## Cloud-Only Tech Stack 
 
 | Layer | Technology |
 |---|---|
