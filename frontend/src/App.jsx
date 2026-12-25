@@ -5,6 +5,7 @@ import AuthPage from './pages/AuthPage'
 import WorkspacePage from './pages/WorkspacePage'
 import HistoryPage from './pages/HistoryPage'
 import ReviewPage from './pages/ReviewPage'
+import RoadmapPage from './pages/RoadmapPage'
 
 function ProtectedRoute({ children }) {
   const token = localStorage.getItem('token')
@@ -33,6 +34,12 @@ function App() {
         <Route path="/history" element={
           <ProtectedRoute>
             <HistoryPage />
+          </ProtectedRoute>
+        } />
+
+        <Route path="/roadmap" element={
+          <ProtectedRoute>
+            <RoadmapPage />
           </ProtectedRoute>
         } />
         

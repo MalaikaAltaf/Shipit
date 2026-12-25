@@ -22,6 +22,7 @@ export default function Navbar() {
         <Link to="/workspace" style={{ fontWeight: 700, fontSize: '1.2rem', color: 'var(--ink-solid)' }}>ShipIt</Link>
         <div style={{ display: 'flex', gap: '1rem', fontWeight: 600 }}>
           <Link to="/workspace" style={{ color: 'var(--ink-solid)' }}>[Tickets]</Link>
+          <Link to="/roadmap" style={{ color: 'var(--ink-solid)' }}>[Roadmap]</Link>
           <Link to="/history" style={{ color: 'var(--ink-solid)' }}>[History]</Link>
         </div>
       </div>

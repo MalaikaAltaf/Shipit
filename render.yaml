@@ -2,21 +2,32 @@ services:
   - type: web
     name: shipit-api
     runtime: python
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    plan: free
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
       - key: DATABASE_URL
-        sync: false          # Set this manually as a secret in the Render dashboard
+        sync: false          # Neon pooled Postgres URL
       - key: JWT_SECRET_KEY
-        sync: false          # Set this manually as a secret in the Render dashboard
+        sync: false          # Long random secret string
+      - key: GEMINI_API_KEY
+        sync: false          # Google AI Studio API key
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: MODAL_TOKEN_ID
+        sync: false          # Modal API Token ID (ak-...)
+      - key: MODAL_TOKEN_SECRET
+        sync: false          # Modal API Token Secret (as-...)
       - key: QSTASH_TOKEN
-        sync: false          # Set this manually as a secret in the Render dashboard
+        sync: false          # Upstash QStash token
       - key: QSTASH_CURRENT_SIGNING_KEY
-        sync: false          # Set this manually as a secret in the Render dashboard
+        sync: false          # Upstash QStash current signing key
       - key: QSTASH_NEXT_SIGNING_KEY
-        sync: false          # Set this manually as a secret in the Render dashboard
+        sync: false          # Upstash QStash next signing key
       - key: APP_BASE_URL
-        sync: false          # Set to your Render URL e.g. https://shipit-api.onrender.com
+        sync: false          # Your live Render URL, e.g. https://shipit-api.onrender.com (no trailing slash)
       - key: FRONTEND_ORIGINS
-        sync: false
+        sync: false          # Your live Vercel URL, e.g. https://shipit.vercel.app (no trailing slash)
