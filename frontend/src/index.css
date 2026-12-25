@@ -201,6 +201,35 @@ h1, h2, h3, h4, h5, h6 {
   word-break: break-word;
 }
 .ticket-link[aria-current] { background: #e5dfed; }
+.recent-tickets-section {
+  border-top: 2px solid var(--ink-solid);
+}
+.recent-tickets-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.65rem 1rem;
+  background: #ece7dc;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.recent-tickets-toggle:hover { background: #e2dcd0; }
+.ticket-link-compact {
+  padding: 0.55rem 1rem;
+  font-size: 0.84rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ticket-link-all {
+  display: block;
+  padding: 0.55rem 1rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+  background: #faf7f0;
+}
 .ticket-request, .submit-form { display: grid; gap: .75rem; padding: 1rem; min-width: 0; }
 .ticket-request > * { min-width: 0; max-width: 100%; }
 .submit-form { padding: 0; }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import api from '../api/client'
 
 const TRACK_LABELS = {
@@ -23,6 +24,7 @@ export default function TicketList({ activeTicketId, onSelectTicket }) {
   const [scenarios, setScenarios] = useState([])
   const [loadingFailed, setLoadingFailed] = useState(false)
   const [mode, setMode] = useState('curated') // 'curated' | 'generate'
+  const [showRecent, setShowRecent] = useState(false)
 
   // Curated mode state
   const [scenario, setScenario] = useState('products-filter')
@@ -91,30 +93,11 @@ export default function TicketList({ activeTicketId, onSelectTicket }) {
     }
   }
 
+  const ticketCount = tickets?.length ?? 0
+
   return (
     <aside className="ticket-sidebar opaque-panel">
-      <h2>Tickets</h2>
-      <div className="ticket-navigation">
-        {!tickets && !loadingFailed && <p role="status">Loading tickets…</p>}
-        {loadingFailed && <p role="alert">Could not load saved tickets.</p>}
-        {tickets?.length === 0 && (
-          <p style={{ fontSize: '0.9rem', color: '#555' }}>No tickets yet. Pick a track or generate one below.</p>
-        )}
-        {tickets?.map(ticket => (
-          <button
-            type="button"
-            className="ticket-link"
-            key={ticket.id}
-            aria-current={ticket.id === activeTicketId ? 'true' : undefined}
-            onClick={() => onSelectTicket(ticket.id)}
-          >
-            <div>{ticket.title}</div>
-            <div className="mono" style={{ fontSize: '0.75rem', opacity: 0.75, marginTop: '0.2rem' }}>
-              {TRACK_LABELS[ticket.track] ?? ticket.track} · {ticket.difficulty}
-            </div>
-          </button>
-        ))}
-      </div>
+      <h2>New Ticket</h2>
 
       <div className="mode-toggle" role="tablist" aria-label="Ticket source">
         <button
@@ -139,7 +122,7 @@ export default function TicketList({ activeTicketId, onSelectTicket }) {
 
       {mode === 'curated' ? (
         <form className="ticket-request" onSubmit={requestTicket}>
-          <label htmlFor="scenario" style={{ fontWeight: 700, fontSize: '0.9rem' }}>Backend Track &amp; Scenario</label>
+          <label htmlFor="scenario" style={{ fontWeight: 700, fontSize: '0.88rem' }}>Backend Track &amp; Scenario</label>
           <select id="scenario" value={scenario} onChange={event => setScenario(event.target.value)}>
             {scenarios.length > 0 ? (
               scenarios.map(item => (
@@ -161,25 +144,25 @@ export default function TicketList({ activeTicketId, onSelectTicket }) {
         </form>
       ) : (
         <form className="ticket-request" onSubmit={generateTicket}>
-          <p style={{ fontSize: '0.82rem', lineHeight: 1.45, opacity: 0.85 }}>
-            Create a brand-new custom ticket for your chosen domain. Every ticket is automatically tested so you always get a clean, solvable challenge.
+          <p style={{ fontSize: '0.8rem', lineHeight: 1.4, opacity: 0.8 }}>
+            Pick a domain &amp; track to create a custom, pre-tested ticket.
           </p>
 
-          <label htmlFor="gen-domain" style={{ fontWeight: 700, fontSize: '0.85rem' }}>Domain</label>
+          <label htmlFor="gen-domain" style={{ fontWeight: 700, fontSize: '0.84rem' }}>Domain</label>
           <select id="gen-domain" value={domain} onChange={e => setDomain(e.target.value)} disabled={generating}>
             {DOMAIN_OPTIONS.map(opt => (
               <option key={opt.value} value={opt.value}>{opt.label}</option>
             ))}
           </select>
 
-          <label htmlFor="gen-track" style={{ fontWeight: 700, fontSize: '0.85rem' }}>Backend Track</label>
+          <label htmlFor="gen-track" style={{ fontWeight: 700, fontSize: '0.84rem' }}>Backend Track</label>
           <select id="gen-track" value={track} onChange={e => setTrack(e.target.value)} disabled={generating}>
             {Object.entries(TRACK_LABELS).map(([key, label]) => (
               <option key={key} value={key}>{label}</option>
             ))}
           </select>
 
-          <label htmlFor="gen-difficulty" style={{ fontWeight: 700, fontSize: '0.85rem' }}>Difficulty</label>
+          <label htmlFor="gen-difficulty" style={{ fontWeight: 700, fontSize: '0.84rem' }}>Difficulty</label>
           <select id="gen-difficulty" value={difficulty} onChange={e => setDifficulty(e.target.value)} disabled={generating}>
             <option value="junior">Junior</option>
             <option value="mid">Mid-level</option>
@@ -202,6 +185,46 @@ export default function TicketList({ activeTicketId, onSelectTicket }) {
           {error && <p role="alert" style={{ color: '#842f2d', fontSize: '0.85rem' }}>{error}</p>}
         </form>
       )}
+
+      {/* Collapsible Recent Tickets Drawer (keeps sidebar clean!) */}
+      <div className="recent-tickets-section">
+        <button
+          type="button"
+          className="recent-tickets-toggle"
+          aria-expanded={showRecent}
+          onClick={() => setShowRecent(v => !v)}
+        >
+          <span>Recent Tickets ({ticketCount})</span>
+          <span className="mono">{showRecent ? '▴' : '▾'}</span>
+        </button>
+
+        {showRecent && (
+          <div className="ticket-navigation">
+            {!tickets && !loadingFailed && <p role="status">Loading…</p>}
+            {loadingFailed && <p role="alert">Could not load saved tickets.</p>}
+            {tickets?.length === 0 && (
+              <p style={{ fontSize: '0.85rem', opacity: 0.75 }}>No tickets yet.</p>
+            )}
+            {tickets?.slice(0, 5).map(ticket => (
+              <button
+                type="button"
+                className="ticket-link ticket-link-compact"
+                key={ticket.id}
+                title={ticket.title}
+                aria-current={ticket.id === activeTicketId ? 'true' : undefined}
+                onClick={() => onSelectTicket(ticket.id)}
+              >
+                {ticket.title}
+              </button>
+            ))}
+            {ticketCount > 5 && (
+              <Link to="/history" className="ticket-link-all mono">
+                View all {ticketCount} in History →
+              </Link>
+            )}
+          </div>
+        )}
+      </div>
     </aside>
   )
 }
