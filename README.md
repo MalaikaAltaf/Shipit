@@ -2,7 +2,7 @@
 
 ShipIt is a cloud-native training platform that simulates the real day-to-day workflow of a junior backend software engineer: receiving an ambiguous Jira-style ticket, clarifying hidden requirements with a stateful AI Product Manager, coding and running tests directly in an in-browser Monaco IDE backed by isolated cloud sandboxes, and receiving automated behavioral `pytest` grading, auto-extracted OpenAPI contract audits, and line-anchored Senior Engineer PR reviews.
 
-## Highlights (v4.0 — Cloud-Only, $0 Free-Tier Architecture)
+## Highlights (v4.0 — Cloud-Only)
 
 - **5 Realistic Junior Backend Tracks:** Curated scenarios across **API Design**, **Bugfix & Async**, **Database Integrity**, **Security (IDOR)**, and **Refactoring**.
 - **Dynamic AI Ticket Generator + Automated Verification Gate:** Generate brand-new tickets on demand by choosing Domain, Track, and Difficulty. Every generated scenario is automatically verified in a **Modal Cloud Sandbox** (`reference_solution` must pass 100% of hidden tests; `starter_code` must fail ≥ 1 test) before it is ever assigned.
